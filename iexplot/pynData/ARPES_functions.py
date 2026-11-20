@@ -23,8 +23,8 @@ hc_e = 1239.84193           # hc/e in eV*A
 
 def theta_to_kx(KE, thetaX):
     '''
-    thetaX = polar angle
-    kx = c*sqrt(KE)*sin(thetaX)
+    thetaX (degrees) = polar angle  
+    kx (A-1) = c*sqrt(KE)*sin(thetaX) 
     '''
 
     c = np.sqrt(2*me)/hbar
@@ -35,9 +35,9 @@ def theta_to_kx(KE, thetaX):
 
 def theta_to_ky(KE, thetaX, thetaY):
     '''
-    thetaX = polar angle
-    thetaY = other angle
-    ky = c*sqrt(KE)*cos(thetaX)*sin(thetaY)
+    thetaX (degrees) = polar angle
+    thetaY (degrees) = other angle
+    ky (A-1) = c*sqrt(KE)*cos(thetaX)*sin(thetaY)
     '''
     c = np.sqrt(2*me)/hbar
     ky = c*np.sqrt(KE)*np.cos(thetaX*np.pi/180.)*np.sin(thetaY*np.pi/180.)
@@ -47,10 +47,10 @@ def theta_to_ky(KE, thetaX, thetaY):
 
 def theta_to_kz(KE, thetaX, thetaY, V0=10):
     '''
-    thetaX = polar angle
-    thetaY = other angle
-    V0=inner potential
-    kz = c*sqrt(V0-KE*(sin(thetaX)+cos(thetaX)*sin(thetaY)+1))
+    thetaX (degrees) = polar angle
+    thetaY (degrees) = other angle
+    V0 (eV) = inner potential
+    kz (A-1) = c*sqrt(V0-KE*(sin(thetaX)+cos(thetaX)*sin(thetaY)+1))
     '''
     c = np.sqrt(2*me)/hbar
     kz = c*np.sqrt(V0-KE*(np.sin(thetaX)+np.cos(thetaX)*np.cos(thetaY)+1)) #equation is probably wrong JM look into this
@@ -60,26 +60,35 @@ def theta_to_kz(KE, thetaX, thetaY, V0=10):
 
 def k_to_thetaX(KE, kx):
     '''
-    
+    KE (eV) = kinetic energy
+    kx (A-1) = wave vector in x-direction
+    thetaX (degrees) = polar angle
     '''
     
     c = np.sqrt(2*me)/hbar
-    thetaX = np.arcsin(kx/(c*np.sqrt(KE)))
+    thetaX = np.arcsin(kx/(c*np.sqrt(KE)))*180/np.pi
     
     return thetaX
 
 def k_to_thetaY(KE, kx, ky):
     '''
-    
+    KE (eV) = kinetic energy
+    kx (A-1) = wave vector in x-direction
+    ky (A-1) = wave vector in y-direction
+    thetaY (degrees) = other angle
     '''
     
     c = np.sqrt(2*me)/hbar
-    thetaY = np.arcsin(ky/(c*np.sqrt(KE)*np.cos(np.arcsin(kx/(c*np.sqrt(KE))))))
+    thetaY = np.arcsin(ky/(c*np.sqrt(KE)*np.cos(np.arcsin(kx/(c*np.sqrt(KE))))))*180/np.pi
     
     return thetaY
 
 def k_to_kz(kx, ky, KE, V0):
     """
+    kx (A-1) = wave vector in x-direction
+    ky (A-1) = wave vector in y-direction
+    KE (eV) = kinetic energy
+    V0 (eV) = inner potential
     """
     c = np.sqrt(2*me)/hbar
     kz2 = c**2*(KE - V0) - (kx**2 +ky**2)
@@ -87,18 +96,30 @@ def k_to_kz(kx, ky, KE, V0):
     
 
 def KE_to_BE(KE,hv,wk,E_offset=0):  
-    ''''''
+    '''
+    KE (eV) = kinetic energy
+    hv (eV) = photon energy
+    wk (eV) = work function
+    E_offset (eV) = energy offset
+    BE (eV) = binding energy
+    '''
     BE = (hv+E_offset) - wk - KE 
     return BE
 
 def BE_to_KE(BE, hv, wk, E_offset=0):
-    ''''''
+    '''
+    BE (eV) = binding energy
+    hv (eV) = photon energy
+    wk (eV) = work function
+    E_offset (eV) = energy offset
+    KE (eV) = kinetic energy
+        '''
     KE = (hv+E_offset) - wk - BE 
     return KE
     
 def ARPES_angle_k(k_new,img,KE_scale,angle_scale,polar_angle,KE_offset,slit='V'):
     """
-    k_new = interpolated k scaling (slitV => ky, slitH => kx)
+    k_new (k,KE) = interpolated k scaling (slitV => ky, slitH => kx)
     
     img = data image for slitH =>(KE,angle); slitV =>(angle,KE)
     KE_scale = Kinetic energy scaling for img

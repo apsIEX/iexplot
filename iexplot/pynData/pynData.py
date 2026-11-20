@@ -438,6 +438,7 @@ def ndstack(nData_list,dstack_scale=None,dstack_unit="", **kwargs):
     """
     kwargs.setdefault('debug',False)
     kwargs.setdefault('extras',{})
+    kwargs.setdefault('stack_attr',True)
 
     if type(dstack_scale) == None:
         dstack_scale = np.arange(1,len(nData_list)+1)
@@ -501,8 +502,8 @@ def ndstack(nData_list,dstack_scale=None,dstack_unit="", **kwargs):
         d.updateAx('z', zscale, zunit)
         d.updateAx('y', yscale, yunit)
         d.updateAx('x', xscale, xunit)
-    
-    stack_attributes(nData_list,d)
+    if kwargs['stack_attr'] == True:
+        stack_attributes(nData_list,d)
     return d
 
     
@@ -603,15 +604,20 @@ def stack_dict(d,key,val_n):
     
 
 
-def stack_attributes(stack_list, dstack):
+def stack_attributes(stack_list, dstack,**kwargs):
     """
     creates a stack of attributes in stack_list and adds them to stack
     """
+    kwargs.setdefault('debug',False)
     metadata = {}
     for key in set(vars(stack_list[0]).keys()) - set(['data', 'scale', 'unit']):
         for n,nd in enumerate(stack_list):
             val_n = getattr(nd,key)
-            metadata = stack_dict(metadata,key,val_n)
+            try:
+                metadata = stack_dict(metadata,key,val_n)
+            except:
+                if kwargs['debug']:
+                    print(f"Error occurred while stacking attribute: {key}")
 
     for key in metadata.keys():
         setattr(dstack,key,metadata[key])
