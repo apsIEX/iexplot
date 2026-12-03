@@ -101,8 +101,7 @@ class IEX_MCA(IEX_MDA):
         nData_list = []
         for scanNum in channels:
             nData_list.append(mda_d[scanNum].det[1])
-        stack = ndstack(nData_list,channels,'channels',**kwargs)
-        
+        stack = ndstack(nData_list,dstack_scale=channels,stack_unit='channels')
         return stack
     
 

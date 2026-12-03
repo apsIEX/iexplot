@@ -9,6 +9,8 @@ from iexplot.utilities import make_num_list
 from iexplot.plotting import *
 from iexplot.XAS_utilities import plot_Norm2Edge,Norm2Edge
 from iexplot.pynData.pynData import ndstack
+from iexplot.pynData.pynData_plot import nd_sum_1ds
+from iexplot.fitting import fit_box, fit_gaussian, fit_lorentzian, fit_poly, fit_step, fit_shirley_background
 
 
 class Plot_MDA:
@@ -17,6 +19,13 @@ class Plot_MDA:
     """    
     def __init__(self):
         pass
+
+    def mda_scanList(self):
+        """
+        returns a lists of all mda scanNums which are loaded
+        """
+        scanList = list(self.mda.keys())
+        return scanList
 
     def mda_positioners_list(self,scanNum):
         """
@@ -266,56 +275,73 @@ class Plot_MDA:
         units = [yunit,xunit]    
         plot_2D(img,scales,units,**kwargs)
         
+    def endstation_from_saveData(self,scanNum):
+        """
+        gets the endstation from the mda extras saveData_fileName
+        """
+        for key in self.mda[scanNum].header.all.keys():
+            s = key.split(':')
+            if 'saveData_fileName' in s:
+                endstation = s[0][4:]
+                return endstation
 
     def plot_sample_map(self,scanNum,**kwargs):
         """
         plots the relavent detectors for a sample map with an aspect ration of 1
         kwargs:
-            det_list => list of detectors to plot 
-            title_list => list of titles for each detector
+
             figsize => figure size; use to make figure bigger so scales don't overlap (H,V)
-                        
-            defaults:
-            if prefix = 'ARPES_'
-                    det_list = [16,17] 
-                    title_list = ['TEY','EA'] 
+            dets => dictionary of detNum and label           
+                defaults from scanIOC:
+                'ARPES'
+                    dets = {17:'TEY', 18:'EA'}
 
-            if prefix = 'Kappa_'
-                    det_list = [31,34] 
-                    title_list = ['TEY','D4'] 
+                'Kappa'
+                    dets = {31:'TEY', 34:'D4'}
+
         """
-        if self.prefix == 'ARPES_':
-            kwargs.setdefault('det_list',[16,17])
-            kwargs.setdefault('title_list',['TEY','EA'])
-            
-        
-        if self.prefix == 'Kappa_':
-            kwargs.setdefault('det_list',[31,34])
-            kwargs.setdefault('title_list',['TEY','D4'])
-        
-        det_list = kwargs['det_list']
-        kwargs.pop('det_list')
 
-        title_list = kwargs['title_list']
-        kwargs.pop('title_list')
-
+        endstation= self.endstation_from_saveData(scanNum)
+        det_dict = {'ARPES':{17:'TEY', 18:'EA'},
+                    'Kappa':{31:'TEY', 34:'D4'}}
+        
+        kwargs.setdefault('dets',det_dict[endstation])
         kwargs.setdefault('aspect_ratio',1)
+        
+        
         aspect_ratio = kwargs['aspect_ratio']
+        dets = kwargs['dets']
         kwargs.pop('aspect_ratio')
+        kwargs.pop('dets')
 
-        n=len('det_list')
+
+        n=len(dets.keys())
+
         if 'figsize' in kwargs:
             fig = plt.figure(figsize=kwargs['figsize'])
             kwargs.pop('figsize')
         else:
             fig = plt.figure()
 
-        for i, det_num in enumerate(det_list):
+        for i, det_num in enumerate(dets.keys()):
             ax = fig.add_subplot(1,n,i+1)
-            ax.set_title(title_list[i])
+            ax.set_title(dets[det_num])
             ax.set_aspect(aspect_ratio)
-            self.plot_mda(scanNum,det_list[i],**kwargs)
-            
+            self.plot_mda(scanNum,det_num,**kwargs)
+    
+    def mda_sum_scans(self,*scans,detNum):
+        """
+        Sums a series of mda scans
+        """
+        scanList = make_num_list(*scans)
+        ndlist = []
+        for i,scanNum in enumerate(scanList):
+            ndlist.append(self.mda[scanNum].det[detNum])
+
+        nd_sum = nd_sum_1ds(ndlist)
+        return nd_sum
+
+
         
     def mda_stack_1D(self,*scans,detNum=1,pv=None,**kwargs):
         """
@@ -669,20 +695,55 @@ class Plot_MDA:
                 print(d)
         return d
 
-    
-    
-    def it_mda(self,scanNum,detNum):
+    def fit_mda(self,scanNum,detNum,fit_type,**kwargs):
         """
-        plot 2D mda data in imagetool
+        simple fitting of 1D mda data
+        fit_type = 'box', 'gaussian', 'lorentzian', 'poly', 'step', 'shirley'
+        returns the parameters for the fit functions
 
-        scanNum = scan number to plot
-        type = int
+        **kwargs:
+            plot True/False 
 
-        detNum = detector number to plot
-        type = int
-
+       
         """
-        #info 
-        #ra = pynData_to_ra(self.mda[scanNum].det[detNum])        
-        #tools.new(ra)
-        pass
+        kwargs.setdefault('show_legend',False)
+        kwargs.setdefault('plot',True)
+
+        #x-axis
+        if 'x_detNum' in kwargs:
+            x = self.mda_detector(scanNum,detNum=kwargs['x_detNum'])
+            xlabel = self.mda_detector_label(scanNum,detNum=kwargs['x_detNum'])
+            del kwargs['x_detNum']
+        elif 'posx_Num' in kwargs:
+            x = self.mda_positioner(scanNum,posNum=kwargs['posx_Num'],ax='x')
+            xlabel = self.mda_positioner_label(scanNum,posNum=kwargs['posx_Num'],ax='x')
+            del kwargs['posx_Num']
+        else:
+            x = self.mda_positioner(scanNum,posNum=0,ax='x')
+            xlabel = self.mda_positioner_label(scanNum,posNum=0,ax='x')
+
+        #data
+        y = self.mda_detector(scanNum,detNum)
+    
+        if len(y.shape) !=1:
+            print('Current fitting only works for 1D data')
+            return
+    
+
+        fit_funcs = {
+            'box':fit_box,
+            'gaussian':fit_gaussian,
+            'lorentzian':fit_lorentzian,
+            'poly':fit_poly,
+            'step':fit_step,
+            'shirley':fit_shirley_background,
+        }
+
+        if fit_type not in fit_funcs.keys():
+            print('Not a valid fit_type use one of the following'+list(fit_funcs.keys()) )
+            #return
+
+        fit_func = fit_funcs[fit_type]
+        ff = fit_func(x,y,**kwargs)
+        return ff
+    
