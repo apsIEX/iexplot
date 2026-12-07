@@ -52,8 +52,7 @@ class IEX_nData(Plot_MDA,Plot_EA,Plot_AD,Plot_MCA):
             = "mda" - mda only
             = "EA" or "EAnc" for ARPES images only h5 and nc respectively
             = "mpa" - mpa only
-            = "ADtiff"  
-            
+            = "ADtiff"              
         
         **kwargs
             path: full path to mda files directory (e.g. path="/net/s29data/export/data_29idc/2021_2/Jessica/mda/" )
@@ -84,6 +83,7 @@ class IEX_nData(Plot_MDA,Plot_EA,Plot_AD,Plot_MCA):
                 default = "MDAscan"+str.zfill(str(mda_scanNum),self.nzeros)+"_"+str.zfill(str(AD_scanNum)
 
             AD_type => to specify AD_key instead of using prefix to determine
+            AD_subfolder
             
         """
         kwargs.setdefault('overwrite',True)

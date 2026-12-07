@@ -42,15 +42,19 @@ class IEX_MCA(IEX_MDA):
             if key in vars(self):
                 setattr(self,key,kwargs[key])
     
-    def load(self,scan_list,image=True,**kwargs):
+    def load(self,scan_list,**kwargs):
         """
         Loads mca spectra returns the data as
             2D pynData if image = True
             dictionary of 1D spectr if image = False
             
         """
+        kwargs.setdefault('image',True)
+       
         mda_d = self._load_1D_scans(scan_list,**kwargs)
-        if image:
+        stack = self._stack_1D_scans(mda_d,**kwargs)
+        return stack
+        if kwargs['image']:
             try:
                 stack = self._stack_1D_scans(mda_d)
             except: #for when scan is aborted
@@ -89,6 +93,9 @@ class IEX_MCA(IEX_MDA):
         """
         stacks all scans in dictionary of mda scans
         """
+        kwargs.setdefault('debug',False)
+        kwargs.setdefault('stack_attr',False)
+
         self._update_attr(**kwargs)
         channels = list(mda_d.keys())
         nData_list = []
