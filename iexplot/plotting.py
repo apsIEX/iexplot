@@ -280,57 +280,81 @@ def plot_dimage(dataArray,scaleArray,unitArray, **kwargs):
     plt.show()
     return {'images':(image),'profiles':(profileH,profileV),'scales':scales}
 
-def plot_3D(dataArray,scaleArray,unitArray, **kwargs):
+def export_3D(dataArray,scaleArray,unitArray,**kwargs):
     """
     dataArray is a 3D np.array(data[y][x][z]) => images are row by column data, which are then stacked (np.dstack)
     scaleArray = (scaleY,scaleX,scaleZ) 
     unitArray = (unitY,unitX,unitZ);  unitX = xlabel
+
+    returns a dictionary of the images and profiles where
+    #(intensity, scale, unit,
+        d = {'imageM':(image,(yScale,xScale),(yUnit,xUnit)),
+             'imageV':(imageV,(yScale,zScale),(yUnit,zUnit)),
+             'imageH':(imageH,(xScale,zScale),(xUnit,zUnit)),
+             'profileH':(profileH,xScale,xUnit),
+             'profileV':(profileV,yScale,yUnit),
+             'profileD':(profileD,zScale,zUnit),
+             'cenPix':cenPix,
+             'widthPix':widthPix,
+            }
     
     **kwargs
         dim3 = third axis for plotting (default: 'z')
         dim2 = second axis for plotting (default: 'y') => vertical in main image
         xCen = cursor x value (default: np.nan => puts in the middle)
         xWidthPix = number of pixels to bin in x
+        xWidth = bin size in scale units in x 
+        
         yCen = cursor y value (default: np.nan => puts in the middle)
         yWidthPix = number of pixels to bin in y
-        zCen = cursor y value (default: np.nan => puts in the middle)
-        zWidthPix = number of pixels to bin in y
-        cmap = colormap ('BuPu'=default)
-
-    returns a dictionary of the images and profiles where
-        dictionary={'images':(image,imageH,imageV),'profiles':(profileH,profileV,profileD),'scales':scales}
-           image(scale[0],scale[1])
-           imageH(scale[0],scale[2])
-           imageV(scale[1],scale[2])
-           profileH(scale[1])
-           profileV(scale[0])
-           profileD(scale[2])
-       
+        yWidth = bin size in scale units in y 
+        
+        zCen = cursor z value (default: np.nan => puts in the middle)
+        zWidthPix = number of pixels to bin in z
+        zWidth = bin size in scale units in z 
+             
 
     """
     kwargs.setdefault('dim2','y')
     kwargs.setdefault('dim3','z')
+    
     kwargs.setdefault('xCen',np.nan)
-    kwargs.setdefault('xWidthPix',0)
     kwargs.setdefault('yCen',np.nan)
-    kwargs.setdefault('yWidthPix',0)
     kwargs.setdefault('zCen',np.nan)
-    kwargs.setdefault('zWidthPix',0)
+    
+    kwargs.setdefault('xWidthPix',0)
+    kwargs.setdefault('yWidthPix',0)
+    kwargs.setdefault('zWidthPix',0) 
+    
     kwargs.setdefault('cmap','BuPu')
     kwargs.setdefault('shading','auto')
     kwargs.setdefault('debug',False)
-       
-    datakwargs=['ax','xCen','xWidthPix','yCen','yWidthPix','zCen','zWidthPix','debug','dim3','dim2']
-    pltkeys=[key for key in kwargs if key not in datakwargs]
-    pltkwargs={key:kwargs[key] for key in pltkeys}
-   
+
     yScale,xScale,zScale = scaleArray
     yUnit,xUnit,zUnit = unitArray
     
-    xWidthPix=kwargs['xWidthPix']
-    yWidthPix=kwargs['yWidthPix']
-    zWidthPix=kwargs['zWidthPix']
+    #binning in pixel
+    def width_to_widthPix(axCen,axBin,axScale):
+        px1 =  int(np.abs(axScale - (axCen+axBin/2)).argmin())
+        px2 =  int(np.abs(axScale + (axCen+axBin/2)).argmin())
+        return abs(px1-px2)
 
+    if 'xWidth' in kwargs:
+        xWidthPix = width_to_widthPix(kwargs['xCen'],kwargs['xWidth'],xScale)
+    else:
+        xWidthPix=kwargs['xWidthPix']
+    
+    if 'yWidth' in kwargs:
+        yWidthPix = width_to_widthPix(kwargs['yCen'],kwargs['yWidth'],yScale)
+    else:
+        yWidthPix=kwargs['yWidthPix']
+
+    if 'zWidth' in kwargs:
+        zWidthPix = width_to_widthPix(kwargs['zCen'],kwargs['zWidth'],zScale)
+    else:
+         zWidthPix=kwargs['zWidthPix']
+    
+   #center in pixel
     xCenPix = len(xScale)//2 if np.isnan(kwargs['xCen']) else np.abs(xScale - kwargs['xCen']).argmin()
     yCenPix = len(yScale)//2 if np.isnan(kwargs['yCen']) else np.abs(yScale - kwargs['yCen']).argmin()
     zCenPix = len(zScale)//2 if np.isnan(kwargs['zCen']) else np.abs(zScale - kwargs['zCen']).argmin()
@@ -354,7 +378,6 @@ def plot_3D(dataArray,scaleArray,unitArray, **kwargs):
             scales=(xScale,yScale,zScale)
             units=(xUnit,yUnit,zUnit)
 
-            
     elif kwargs['dim3'].lower()=='y':
         if kwargs['dim2'].lower()=='z':
             img=np.transpose(dataArray,(1,2,0))#data array y=0,x=1,z=2
@@ -397,10 +420,85 @@ def plot_3D(dataArray,scaleArray,unitArray, **kwargs):
     profileH = np.nansum(image[cenPix[0]-widthPix[0]:cenPix[0]+max(widthPix[0],1), : ],axis=0)
     profileV = np.nansum(image[:,cenPix[1]-widthPix[1]:cenPix[1]+max(widthPix[1],1)  ],axis=1)
     profileD = np.nansum(imageV[cenPix[0]-widthPix[0]:cenPix[0]+max(widthPix[0],1),:],axis=0)
-    
-    if kwargs['debug']:
-        return img,image,imageV,imageH, profileH,profileV,profileD,cenPix,widthPix
 
+    #(intensity, scale, unit,
+    d = {'imageM':(image,(yScale,xScale),(yUnit,xUnit)),
+         'imageV':(imageV,(yScale,zScale),(yUnit,zUnit)),
+         'imageH':(imageH,(xScale,zScale),(xUnit,zUnit)),
+         'profileH':(profileH,xScale,xUnit),
+         'profileV':(profileV,yScale,yUnit),
+         'profileD':(profileD,zScale,zUnit),
+         'cenPix':cenPix,
+         'widthPix':widthPix,
+         'scales':(yScale,xScale,zScale),
+         'units':(yUnit,xUnit,zUnit)
+        }
+    
+    return d
+
+
+
+def plot_3D(dataArray,scaleArray,unitArray, **kwargs):
+    """
+    dataArray is a 3D np.array(data[y][x][z]) => images are row by column data, which are then stacked (np.dstack)
+    scaleArray = (scaleY,scaleX,scaleZ) 
+    unitArray = (unitY,unitX,unitZ);  unitX = xlabel
+    
+    **kwargs
+        dim3 = third axis for plotting (default: 'z')
+        dim2 = second axis for plotting (default: 'y') => vertical in main image
+        
+        xCen = cursor x value (default: np.nan => puts in the middle)
+        xWidthPix = number of pixels to bin in x
+        xWidth = bin size in scale units in x 
+        
+        yCen = cursor y value (default: np.nan => puts in the middle)
+        yWidthPix = number of pixels to bin in y
+        yWidth = bin size in scale units in y 
+        
+        zCen = cursor z value (default: np.nan => puts in the middle)
+        zWidthPix = number of pixels to bin in z
+        zWidth = bin size in scale units in z 
+
+        cmap = colormap ('BuPu'=default) 
+    """
+    
+    kwargs.setdefault('dim2','y')
+    kwargs.setdefault('dim3','z')
+    kwargs.setdefault('xCen',np.nan)
+    kwargs.setdefault('xWidthPix',0)
+    kwargs.setdefault('yCen',np.nan)
+    kwargs.setdefault('yWidthPix',0)
+    kwargs.setdefault('zCen',np.nan)
+    kwargs.setdefault('zWidthPix',0)
+    
+    kwargs.setdefault('cmap','BuPu')
+    kwargs.setdefault('shading','auto')
+    
+    kwargs.setdefault('debug',False)
+
+    d = export_3D(dataArray,scaleArray,unitArray, **kwargs)
+
+    image = d['imageM'][0]
+    imageV = d['imageV'][0]
+    imageH = d['imageH'][0]
+    profileH = d['profileH'][0]
+    profileV = d['profileV'][0]
+    profileD = d['profileD'][0]
+    cenPix = d['cenPix']
+    widthPix = d['widthPix']
+    scales = d['scales']
+    units = d['units']
+           
+    datakwargs=['ax',
+                'xCen','xWidthPix','xWidth',
+                'yCen','yWidthPix','yWidth',
+                'zCen','zWidthPix','zWidth',
+                'dim3','dim2','debug']
+    
+    pltkeys=[key for key in kwargs if key not in datakwargs]
+    pltkwargs={key:kwargs[key] for key in pltkeys}
+        
     # Plotting fig
     fig = plt.figure(figsize=(5,5))
     gs = fig.add_gridspec(4, 4)
@@ -510,8 +608,6 @@ def plot_3D(dataArray,scaleArray,unitArray, **kwargs):
         ax6.xaxis.set_label_position("top")
         ax6.xaxis.tick_top()
         ax6.set_xlabel(units[2]) 
-
-    #return {'images':(image,imageH,imageV),'profiles':(profileH,profileV,profileD),'scales':scales}
 
 def plot_ra(ra,**kwargs):
     dataArray=ra.data.data

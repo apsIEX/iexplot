@@ -631,7 +631,7 @@ def slice_dstack(axes,dstack,c,b):
     axes = 'xy','yx','xz','zx','yz','zy' of desired slice
     dstack = 3D nData object with monotonic scaling
     c = [x,y,z] where to slice in scale space
-    b = [bin_x,bin_y,bin_z], how much to bin
+    b = [bin_x,bin_y,bin_z], how much to bin in pixels
 
     """
     #convert cursor from scale to pixel

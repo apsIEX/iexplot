@@ -1,5 +1,44 @@
 import os
-from numpy import inf
+import numpy as np
+
+def make_table_array(start_stop_step_lists):
+    """
+    same is iexcode make_table - new name
+
+    Creates and returns a np.array with values based on StartStopStepList
+    StartStopStepList is a list of lists defining regions for a table array
+              StartStopStepList[[start1,stop1,step1],[start1,stop1,step1],...]
+    Automatically removes duplicates and sorts into ascending order
+    if you want descending
+               myarray=XAS_Table(StartStopStepLists)[::-1]
+
+              
+    """
+    table_array=np.array([])
+    if type(start_stop_step_lists[0]) is not list:
+        start = start_stop_step_lists[0]
+        stop = start_stop_step_lists[1]
+        step = start_stop_step_lists[2]
+        j = start
+        while j<=stop:
+            table_array=np.append(table_array, j)
+            j+=step
+    else:
+        for i in range(0,len(start_stop_step_lists)):
+            if type(start_stop_step_lists[i]) != list:
+                print("start_stop_step_lists must be a list of list")
+            start=start_stop_step_lists[i][0]
+            stop=start_stop_step_lists[i][1]
+            step=start_stop_step_lists[i][2]
+            if stop <= start:
+                print('start_stop_step_lists needs to be in assending order')
+            j=start
+            while j<=stop:
+                table_array=np.append(table_array, j)
+                j+=step
+    table_array=np.unique(table_array)#removing duplicate
+    table_array=np.sort(table_array) #sort into ascending order    
+    return table_array
 
 def make_nstack_list(obj,*nums,**kwargs):
     """
@@ -82,9 +121,9 @@ def _shortlist(*nums,llist,**kwargs):
 
     ### dealing with inf
     last = llist[-1]
-    if inf in nums:
+    if np.inf in nums:
         numslist = list(nums)
-        numslist[numslist.index(inf)] = last
+        numslist[numslist.index(np.inf)] = last
         nums = tuple(numslist)
 
     #creating number list

@@ -3,7 +3,8 @@ import matplotlib.pyplot as plt
 import copy
 
 from iexplot.pynData.pynData import nData
-from iexplot.plotting import plot_1D,plot_2D,plot_3D
+from iexplot.plotting import plot_1D,plot_2D,plot_3D,export_3D
+
 #==============================================================================
 # Utils for plotting and slicing
 #==============================================================================
@@ -11,49 +12,53 @@ from iexplot.plotting import plot_1D,plot_2D,plot_3D
 
 
 def plot_nd(*ds,**kwargs):
-    '''
-    Simple plot for 1D and 2D nData
-    *ds pnData files
-        **kwargs see plot_2D and plot_3D
-        **kwargs plot_1D
-        xrange=[x_first,x_last] to plot subrange 
-        Norm2One: True/False to normalize graph between zero and one
-        offset: y -= offset 
-        offset_mean_index: y -= np.mean(y[scale_mean_index[0]:scale_mean_index[-1]])
-        scale: y *= scale
-        scale_mean_index: y /= np.mean(y[scale_mean_index[0]:scale_mean_index[-1]])
-        offset_x: x += offset_x 
-        scale_x: x *= scale_x
+	'''
+	Simple plot for 1D and 2D nData
+	*ds pnData files
+		**kwargs see plot_2D and plot_3D
+		**kwargs plot_1D
+		xrange=[x_first,x_last] to plot subrange 
+		Norm2One: True/False to normalize graph between zero and one
+		offset: y -= offset 
+		offset_mean_index: y -= np.mean(y[scale_mean_index[0]:scale_mean_index[-1]])
+		scale: y *= scale
+		scale_mean_index: y /= np.mean(y[scale_mean_index[0]:scale_mean_index[-1]])
+		offset_x: x += offset_x 
+		scale_x: x *= scale_x
 
 
-    '''
-    plt.figure()
-    
-    
-    for d in list(ds):
-        dim = len(d.data.shape)
-        if dim==1:
-            if(d.data.shape[0]<2):
-                print("Data is a single point "+str(d.data))
-            else:
-                x = d.scale['x']
-                y = d.data
-                plot_1D(x,y,xlabel=d.unit['x'],ylabel=d.pv[0])
-                
-        elif dim==2:
-            img = d.data
-            scales = [d.scale['y'],d.scale['x']]
-            units = [d.unit['y'],d.unit['x']]
-            plot_2D(img,scales,units,**kwargs)
-            
-        elif dim==3:
-            img = d.data
-            scales = [d.scale['y'],d.scale['x'],d.scale['z']]
-            units = [d.unit['y'],d.unit['x'],d.unit['z']]
-            plot_3D(img,scales,units,**kwargs)
-                            
-        else:
-            print('Warning: niceplot can only plot 1d and 2d data.')
+	'''
+	
+	try:
+		ylabel = d.pv[0]
+	except:
+		ylabel = ''
+
+
+	for d in list(ds):
+		dim = len(d.data.shape)
+		if dim==1:
+			if(d.data.shape[0]<2):
+				print("Data is a single point "+str(d.data))
+			else:
+				x = d.scale['x']
+				y = d.data
+				plot_1D(x,y,xlabel=d.unit['x'],ylabel=ylabel,**kwargs)
+				
+		elif dim==2:
+			img = d.data
+			scales = [d.scale['y'],d.scale['x']]
+			units = [d.unit['y'],d.unit['x']]
+			plot_2D(img,scales,units,**kwargs)
+			
+		elif dim==3:
+			img = d.data
+			scales = [d.scale['y'],d.scale['x'],d.scale['z']]
+			units = [d.unit['y'],d.unit['x'],d.unit['z']]
+			plot_3D(img,scales,units,**kwargs)
+							
+		else:
+			print('Warning: niceplot can only plot 1d and 2d data.')
 
 
 def nd_avg(d,ax='y',Cen=np.nan,WidthPix=np.nan,**kwargs):
@@ -114,11 +119,59 @@ def nd_sum_1ds(ndlist):
 
 	return nd_sum
 
+
+def export_nd(img_prof,nd,**kwargs):
+    """
+    returns an images and profiles (intensity, scale, unit)
+    nd = 3D pynData object (e.g. hv_stack)
+    img_prof = 'imageM', 'imageV', 'imageH', 'profileH', 'profileV' or 'profileD'
+    
+    **kwargs
+        dim3 = third axis for plotting (default: 'z')
+        dim2 = second axis for plotting (default: 'y') => vertical in main image
+        xCen = cursor x value (default: np.nan => puts in the middle)
+        xWidthPix = number of pixels to bin in x
+        xWidth = bin size in scale units in x 
+        
+        yCen = cursor y value (default: np.nan => puts in the middle)
+        yWidthPix = number of pixels to bin in y
+        yWidth = bin size in scale units in y 
+        
+        zCen = cursor z value (default: np.nan => puts in the middle)
+        zWidthPix = number of pixels to bin in z
+        zWidth = bin size in scale units in z 
+
+    """
+    dataArray = nd.data
+    dim = len(dataArray.shape)
+    if dim <2:
+        print('not a 3D data set')
+        return
+    
+    scaleArray = [nd.scale['y'],nd.scale['x'],nd.scale['z']]
+    unitArray = [nd.unit['y'],nd.unit['x'],nd.unit['z']]
+    
+    d = export_3D(dataArray,scaleArray,unitArray, **kwargs)
+    if img_prof in d.keys():
+        intensity, scale, unit = d[img_prof]
+        
+        img = nData(intensity)
+        if 'image' in img_prof:
+            img.updateAx('x',scale[1],unit[1])
+            img.updateAx('y',scale[0],unit[0])
+        else:
+            img.updateAx('x',scale,unit)
+        return img
+    else:
+        print('not a valid image or profile name choose', d.keys())
+
+
 ####################################################################################################
 def Compare2D(d1,d2,**kwargs): #JM added
 	"""
 	d1: first nData, d2:second nData
 	red/blue image1 (top); magenta/green image2 (bottom)
+	
 	kwargs:
 		xCen=np.nan, position of vertical cursor
 		xWidthPix=0, number x to bin
